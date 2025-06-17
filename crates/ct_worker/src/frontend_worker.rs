@@ -9,9 +9,9 @@ use crate::{load_signing_key, load_witness_key, LookupKey, SequenceMetadata, CON
 use config::TemporalInterval;
 use futures_util::future::try_join_all;
 use generic_log_worker::{
-    ctlog::UploadOptions, get_cached_entry, get_durable_object_stub, init_logging, load_cache_kv,
-    load_public_bucket, put_cache_entry_metadata, ObjectBackend, ObjectBucket, ENTRY_ENDPOINT,
-    METRICS_ENDPOINT,
+    ctlog::UploadOptions, get_cached_metadata, get_durable_object_stub, init_logging,
+    load_cache_kv, load_public_bucket, put_cache_entry_metadata, ObjectBackend, ObjectBucket,
+    ENTRY_ENDPOINT, METRICS_ENDPOINT,
 };
 use log::{debug, info, warn};
 use p256::pkcs8::EncodePublicKey;
@@ -19,7 +19,7 @@ use serde::Serialize;
 use serde_with::{base64::Base64, serde_as};
 use sha2::{Digest, Sha256};
 use static_ct_api::{AddChainRequest, GetRootsResponse, StaticCTLogEntry};
-use tlog_tiles::PendingLogEntry;
+use tlog_tiles::{LogEntry, PendingLogEntry};
 #[allow(clippy::wildcard_imports)]
 use worker::*;
 
@@ -192,8 +192,9 @@ async fn add_chain_or_pre_chain(
 
     // Check if entry is cached and return right away if so.
     let kv = load_cache_kv(env, name)?;
-    if let Some(entry) = get_cached_entry(&kv, &pending_entry, params.enable_dedup).await? {
+    if let Some(metadata) = get_cached_metadata(&kv, &pending_entry, params.enable_dedup).await? {
         debug!("{name}: Entry is cached");
+        let entry = StaticCTLogEntry::new(pending_entry, metadata);
         let sct = static_ct_api::signed_certificate_timestamp(signing_key, &entry)
             .map_err(|e| e.to_string())?;
         return Response::from_json(&sct);
