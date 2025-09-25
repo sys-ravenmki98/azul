@@ -17,7 +17,15 @@ use x509_cert::{
 };
 use x509_util::CertPool;
 
-use crate::{ccadb_roots_filename, CCADB_ROOTS_NAMESPACE, CONFIG};
+use crate::CONFIG;
+
+// A KV namespace with this binding must be configured in 'wrangler.jsonc' if
+// any log shards have 'enable_ccadb_roots=true'.
+pub(crate) const CCADB_ROOTS_NAMESPACE: &str = "ccadb_roots";
+
+pub(crate) fn ccadb_roots_filename(name: &str) -> String {
+    format!("roots_{name}.pem")
+}
 
 #[event(scheduled)]
 async fn main(_event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
